@@ -38,6 +38,27 @@ describe("VloerRoom (vloerquiz)", () => {
     assert.strictEqual(punten(20, 20), 500);
   });
 
+  it("leerkracht haalt een kind uit de wachtkamer; dat kind kan opnieuw meedoen", async () => {
+    const room = await colyseus.createRoom<any>("vloer", { joinCode: "8002", host: true, vragen: VRAGEN, tijd: 10 });
+    const juf = await colyseus.connectTo(room, { host: true });
+    const a = await colyseus.connectTo(room, { name: "Sannne" });
+    const b = await colyseus.connectTo(room, { name: "Bram" });
+    await room.waitForNextPatch();
+    let bericht = false;
+    a.onMessage("eruit", () => { bericht = true; });
+    b.send("eruit", a.sessionId);   // een kind mag niemand eruit halen
+    await wacht(150);
+    assert.strictEqual(room.state.players.size, 2);
+    juf.send("eruit", a.sessionId);
+    await tot(() => room.state.players.size === 1, 3000, "kind eruit");
+    await tot(() => bericht, 3000, "bericht aan het kind");
+    assert.ok(room.state.players.has(b.sessionId));
+    const opnieuw = await colyseus.connectTo(room, { name: "Sanne" });
+    await room.waitForNextPatch();
+    assert.strictEqual(room.state.players.size, 2);
+    assert.strictEqual(room.state.players.get(opnieuw.sessionId).name, "Sanne");
+  });
+
   it("leerkracht start, kind loopt naar het goede vlak, fout vlak valt, eindstand", async () => {
     const room = await colyseus.createRoom<any>("vloer", { joinCode: "8001", host: true, vragen: VRAGEN, tijd: 10 });
     const juf = await colyseus.connectTo(room, { host: true });

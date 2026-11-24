@@ -81,6 +81,7 @@ export class VloerRoom extends Room {
   private _uitslagEind = 0;
   private _emoteT = new Map<string, number>();
   private _podium: string[] = [];   // sessionId's van de top drie bij de eindstand
+  private _eruit = new Set<string>();   // door de leerkracht uit de wachtkamer gehaald
 
   onCreate(options: any) {
     this._vragen = maakVragen(options?.vragen);
@@ -89,6 +90,8 @@ export class VloerRoom extends Room {
     this.state.tijd = TIJDEN.includes(Number(options?.tijd)) ? Number(options.tijd) : 20;
     this.state.handmatig = options?.handmatig === true;
     this.setPatchRate(PATCH_NORMAAL);
+    // trage schoolwifi: een plek blijft 30 seconden gereserveerd in plaats van 15
+    this.seatReservationTimeout = 30;
 
     const isHost = (c: Client) => c.sessionId === this._hostId;
 
@@ -132,6 +135,16 @@ export class VloerRoom extends Room {
       if (!isHost(c) || this.state.phase !== "lobby" || this.state.players.size >= MAX_SPELERS) return;
       this._addBot(typeof niveau === "string" ? niveau : "normaal");
     });
+    // Leerkracht haalt een kind uit de wachtkamer (bv. een verkeerde naam). Het
+    // kind krijgt een bericht en kan daarna gewoon opnieuw meedoen.
+    this.onMessage("eruit", (c: Client, sid: any) => {
+      if (!isHost(c) || this.state.phase !== "lobby" || typeof sid !== "string" || sid === this._hostId) return;
+      if (this._bots.has(sid)) { this._bots.delete(sid); this.state.players.delete(sid); return; }
+      const kind = this.clients.find(x => x.sessionId === sid);
+      this._eruit.add(sid);
+      this._weg(sid);
+      if (kind) { kind.send("eruit"); kind.leave(4001); }
+    });
     this.onMessage("removeBot", (c: Client) => {
       if (!isHost(c) || this.state.phase !== "lobby") return;
       const laatste = [...this._bots.keys()].pop();
@@ -153,11 +166,13 @@ export class VloerRoom extends Room {
     this.state.players.set(client.sessionId, p);
   }
 
-  // Wifi even weg: kinderen 30 seconden, de leerkracht 2 minuten.
+  // Wifi even weg of een tablet die in slaap valt: iedereen 2 minuten de tijd
+  // om terug te komen op dezelfde plek, met dezelfde punten.
   onDrop(client: Client) {
+    if (this._eruit.has(client.sessionId)) return;
     const host = client.sessionId === this._hostId;
     if (host) this.state.hostWeg = true;
-    this.allowReconnection(client, host ? 120 : 30);
+    this.allowReconnection(client, 120);
   }
 
   onReconnect(client: Client) {
@@ -174,11 +189,16 @@ export class VloerRoom extends Room {
       this.clock.setTimeout(() => this.disconnect(), 3000);
       return;
     }
-    this.state.players.delete(client.sessionId);
-    this._sinds.delete(client.sessionId);
-    this._laatst.delete(client.sessionId);
-    this._valt.delete(client.sessionId);
-    this._emoteT.delete(client.sessionId);
+    this._weg(client.sessionId);
+    this._eruit.delete(client.sessionId);
+  }
+
+  private _weg(sid: string) {
+    this.state.players.delete(sid);
+    this._sinds.delete(sid);
+    this._laatst.delete(sid);
+    this._valt.delete(sid);
+    this._emoteT.delete(sid);
   }
 
   // Een emote: alleen in de wachtkamer, bij de uitslag en op het podium, en
