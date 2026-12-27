@@ -35,10 +35,10 @@ async function potje(soort, bots, opties = {}) {
   const m = await meet(a, 20, () => { const p = a.state.players.get(a.sessionId); if (p) a.send("ik", { x: p.x, y: p.y, z: p.z, r: p.rotY ?? 0, h: p.h ?? 0, vx: 0, vz: 0, q: p.plekSeq }); });
   if (Math.hypot(bot().x - van.x, bot().z - van.z) < 0.5) fouten.push(soort + ": computerspeler staat stil");
   // wegvallen en terugkomen
-  const token = b.reconnectionToken; b.reconnection && (b.reconnection.enabled = false); b.connection.close(4010); await wacht(1200);
-  try { const t = await new Client(URL).reconnect(token); t.onMessage("*", () => {}); await tot(() => t.state?.players?.has(t.sessionId), 5000, soort + ": terug na wegvallen"); await t.leave(); }
+  const token = b.reconnectionToken; b.reconnection.enabled = false; b.connection.close(4010); await wacht(1200);
+  try { const t = await new Client(URL).reconnect(token); t.onMessage("*", () => {}); await tot(() => t.state?.players?.has(t.sessionId), 5000, soort + ": terug na wegvallen"); t.leave(); await wacht(200); }
   catch (e) { fouten.push(`${soort}: terugkomen lukt niet (${e.message})`); }
-  regels.push({ spel: soort, ...m }); await a.leave();
+  regels.push({ spel: soort, ...m }); a.leave(); await wacht(300);
 }
 
 async function vloer(n) {
@@ -53,7 +53,8 @@ async function vloer(n) {
   while (juf.state.phase !== "einde" && juf.state.phase !== "podium" && juf.state.phase !== "gameover" && Date.now() - t0 < 50000) { fases.add(juf.state.phase); await wacht(100); }
   fases.add(juf.state.phase);
   regels.push({ spel: `vloer (${n})`, gat95: pct(gat, 0.95), gatMax: pct(gat, 1), klok: [...fases].join(">") });
-  await Promise.all([juf, ...kids].map(r => r.leave()));
+  // niet wachten op het afsluiten: Render slikt dat bericht in (zie weggaan.js in de site)
+  [juf, ...kids].forEach(r => r.leave()); await wacht(300);
 }
 
 const taken = [];
