@@ -13,7 +13,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "npm run clean && tsc -p tsconfig.build.json",
     "clean": "node -e \"require('fs').rmSync('build',{recursive:true,force:true})\"",
-    "test": "mocha -r tsx test/**.test.ts --exit --timeout 15000",
+    "test": "node scripts/test.mjs",
     "gedeeld": "node scripts/kopieer-gedeeld.mjs"
   },
   "author": "",

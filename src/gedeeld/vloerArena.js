@@ -18,7 +18,7 @@ export const HALF = 16          // de vloer loopt van -16 tot 16 in x en z (groo
 export const RAND = 15.4        // verder kan het poppetje niet
 export const MIDDEN = 3.2       // straal van het startvlak
 export const SNELHEID = 8.5     // meter per seconde (grotere vloer: even snel bij een vlak)
-export const KLEUREN = ['#ff3d6e', '#3d8bff', '#ffc23d', '#3dff9a']
+export const KLEUREN = ['#f0506e', '#3f8df0', '#f5b02e', '#45bf62']
 export const VORMEN = ['driehoek', 'ruit', 'rondje', 'vierkant']
 export const MAX_SPELERS = 40
 

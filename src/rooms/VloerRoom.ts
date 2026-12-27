@@ -24,7 +24,7 @@ const VAL_TIJD = 2600;   // ms van vallen tot weer op het startvlak
 const UITSLAG_TIJD = 8000;   // ms dat de goede kinderen op het bord staan
 const PATCH_NORMAAL = 50;    // ms tussen updates naar de kinderen
 const PATCH_VRAAG = 125;     // tijdens een vraag (niemand ziet de anderen)
-const BOT_NAMES = ["Luigi", "Peach", "Yoshi", "Toad", "Daisy", "Wario", "Rosalina", "Bowser"];
+const BOT_NAMES = ["Bram", "Saar", "Milan", "Noor", "Sem", "Evi", "Daan", "Lotte", "Finn", "Julia", "Lucas", "Tess", "Adam", "Yara", "Mees", "Lina"];
 const BOT_KLEUREN = ["rood", "blauw", "groen", "geel", "oranje", "paars"];
 const BOT_KANS: Record<string, number> = { makkelijk: 0.45, normaal: 0.7, moeilijk: 0.92 };
 
@@ -360,7 +360,8 @@ export class VloerRoom extends Room {
     const p = new VloerSpeler();
     const nv = BOT_KANS[niveau] !== undefined ? niveau : "normaal";
     p.isBot = true;
-    p.name = "🤖 " + willekeurig(BOT_NAMES);
+    const al = [...this.state.players.values()].map(q => q.name), vrij = BOT_NAMES.filter(n => !al.includes("🤖 " + n));   // elke naam één keer
+    p.name = "🤖 " + willekeurig(vrij.length ? vrij : BOT_NAMES);
     p.shirt = willekeurig(BOT_KLEUREN);
     p.wearing = JSON.stringify({ broek: willekeurig(BOT_KLEUREN), sokken: willekeurig(BOT_KLEUREN), schoenen: willekeurig(BOT_KLEUREN) });
     const plek = startPlek(this.state.players.size);

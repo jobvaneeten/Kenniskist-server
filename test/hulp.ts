@@ -15,7 +15,11 @@ export async function tot(test: () => boolean, maxMs = 6000, wat = "voorwaarde")
 // Eén testserver voor alle testbestanden.
 let server: ColyseusTestServer<typeof appConfig> | null = null;
 export async function testServer() {
-  if (!server) server = await boot(appConfig);
+  if (!server) {
+    // TESTPOORT = eigen poort per testbestand: dan kunnen ze naast elkaar draaien (npm test)
+    if (process.env.TESTPOORT) { const s = appConfig as any, luister = s.listen.bind(s); s.listen = (_p: number, ...r: any[]) => luister(+process.env.TESTPOORT, ...r); }
+    server = await boot(appConfig);
+  }
   return server;
 }
 export async function stopTestServer() {

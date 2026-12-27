@@ -17,7 +17,7 @@ describe("Terugkomen en nog een keer", () => {
     it(`${spel.naam}: na wegvallen houdt de server je plek 30 seconden vast`, async () => {
       const room = await colyseus.createRoom<any>(spel.naam, { joinCode: spel.code });
       const a = await colyseus.connectTo(room, { name: "Sanne" });
-      luisterStil(a, "splat", "bombBoom");
+      luisterStil(a, "bal", "pong");
       await room.waitForNextPatch();
       const sid = a.sessionId;
       assert.ok(room.state.players.get(sid));
@@ -45,6 +45,7 @@ describe("Terugkomen en nog een keer", () => {
   it("voetbal: na afloop 'opnieuw' terug naar de wachtkamer met 0-0", async () => {
     const room = await colyseus.createRoom<any>("rocket", { joinCode: "70004" });
     const a = await colyseus.connectTo(room, { name: "Sanne" });
+    luisterStil(a, "bal", "pong");
     a.send("start");
     await tot(() => room.state.phase === "playing", 5000, "spelen");
     room.state.scoreA = 2; room.state.timeLeft = 0.05;
@@ -52,7 +53,7 @@ describe("Terugkomen en nog een keer", () => {
     a.send("opnieuw");
     await tot(() => room.state.phase === "lobby", 2000, "wachtkamer");
     assert.strictEqual(room.state.scoreA, 0);
-    assert.strictEqual(Math.round(room.state.timeLeft), 120);
+    assert.strictEqual(Math.round(room.state.timeLeft), 150);
     a.send("start");
     await tot(() => room.state.phase === "playing", 5000, "weer spelen");
   }).timeout(20000);
@@ -60,7 +61,7 @@ describe("Terugkomen en nog een keer", () => {
   it("ballonnengevecht: na afloop 'opnieuw' iedereen weer 3 ballonnen", async () => {
     const room = await colyseus.createRoom<any>("botsen", { joinCode: "7005" });
     const a = await colyseus.connectTo(room, { name: "Sanne" });
-    luisterStil(a, "bombBoom");
+    luisterStil(a, "pak", "ding", "bom", "boem", "kaats", "plof", "blok", "ram", "knap", "pong");
     a.send("addBot");
     await tot(() => room.state.players.size === 2, 2000, "bot");
     a.send("start");
@@ -72,14 +73,14 @@ describe("Terugkomen en nog een keer", () => {
     a.send("opnieuw");
     await tot(() => room.state.phase === "lobby", 2000, "wachtkamer");
     room.state.players.forEach((p: any) => { assert.strictEqual(p.balloons, 3); assert.ok(p.alive); });
-    assert.strictEqual(room.state.winnerName, "");
+    room.state.players.forEach((p: any) => assert.strictEqual(p.score, 0));
     assert.ok(room.state.boxes.every((b: any) => b.active));
   }).timeout(20000);
 
   it("paintball: 'opnieuw' telt alleen na afloop", async () => {
     const room = await colyseus.createRoom<any>("paintball", { joinCode: "7006" });
     const a = await colyseus.connectTo(room, { name: "Sanne" });
-    luisterStil(a, "splat");
+    luisterStil(a, "schot", "bom", "boem", "raak", "blok", "uit", "pong");
     a.send("opnieuw");
     await wacht(150);
     assert.strictEqual(room.state.phase, "lobby");

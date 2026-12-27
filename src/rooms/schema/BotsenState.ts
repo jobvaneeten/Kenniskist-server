@@ -2,53 +2,55 @@ import { Schema, MapSchema, ArraySchema, type } from "@colyseus/schema";
 
 export class BotsenPlayer extends Schema {
   @type("float32") x: number = 0;
+  @type("float32") y: number = 0;
   @type("float32") z: number = 0;
-  @type("float32") rotY: number = 0;
-  @type("float32") vel: number = 0;       // huidige snelheid (wiel-spin op remotes)
-  @type("number")  grid: number = 0;      // spawn-index (join-volgorde) → kart-kleur
+  @type("float32") h: number = 0;         // waar de neus heen wijst
+  @type("float32") vx: number = 0;
+  @type("float32") vz: number = 0;
+  @type("number")  drift: number = 0;     // -1, 0 of 1
+  @type("number")  laad: number = 0;      // vonken bij het driften: 0, 1 of 2
+  @type("boolean") turbo: boolean = false;
+  @type("number")  stuur: number = 0;     // stand van de voorwielen
   @type("boolean") isBot: boolean = false;
   @type("string")  shirt: string = "";
-  @type("string")  wearing: string = ""; // JSON: { broek, sokken, schoenen }
+  @type("string")  wearing: string = "";
   @type("string")  name: string = "Speler";
-  @type("string")  color: string = "";    // door de speler gekozen kart-kleur (hex)
-  @type("number")  balloons: number = 3;  // 3 → 0, bij 0 uitgeschakeld
-  @type("boolean") alive: boolean = true;
-  @type("number")  hitSeq: number = 0;    // bumpt elke keer dat een ballon knapt
-  @type("number")  place: number = 0;     // eliminatie-volgorde (voor rangschikking), 0 = nog actief/winnaar
-  @type("number")  stunTime: number = 0;  // seconden nog aan het tollen (geen besturing, onkwetsbaar)
-  // ── Item-systeem (opgepakt uit een box, 3 gebruiken per keer) ──
-  @type("string")  item: string = "";     // "" | schild | bom | vuurtje
-  @type("number")  itemCount: number = 0; // resterende gebruiken van het huidige item
+  @type("string")  color: string = "";    // kart-kleur (hex)
+  @type("number")  balloons: number = 3;
+  @type("boolean") alive: boolean = true; // false = ballonnen op, komt zo terug
+  @type("number")  score: number = 0;     // geknapte ballonnen van anderen
+  @type("number")  hitSeq: number = 0;    // telt elke treffer
+  @type("number")  plekSeq: number = 0;   // de server zette je neer: neem die plek over
+  @type("boolean") veilig: boolean = false;  // even onkwetsbaar
+  @type("boolean") bubbel: boolean = false;  // schild
+  @type("string")  item: string = "";     // "" | bal | raket | bom | schild | turbo
+  @type("number")  itemCount: number = 0;
+  @type("number")  terugIn: number = 0;
 }
 
-// Item-box op de arena (vaste positie; active=false tijdens respawn)
+// Blok met een verrassing (vaste plek; active = false tot hij terugkomt)
 export class BotsenBox extends Schema {
   @type("float32") x: number = 0;
   @type("float32") z: number = 0;
+  @type("boolean") brug: boolean = false;
   @type("boolean") active: boolean = true;
 }
 
-// Schild-projectiel (vooruit vanaf de kart)
 export class BotsenShell extends Schema {
   @type("float32") x: number = 0;
+  @type("float32") y: number = 0;
   @type("float32") z: number = 0;
-  @type("string")  kind: string = "schild";  // schild | vuurtje (voor de client-visual)
-}
-
-// Bom: neergezet, ontploft na een lont-tijd
-export class BotsenBomb extends Schema {
-  @type("float32") x: number = 0;
-  @type("float32") z: number = 0;
-  @type("float32") fuse: number = 0;   // seconden tot ontploffing
+  @type("float32") h: number = 0;
+  @type("string")  kind: string = "bal";  // bal | raket
+  @type("string")  van: string = "";
 }
 
 export class BotsenRoomState extends Schema {
   @type({ map: BotsenPlayer }) players = new MapSchema<BotsenPlayer>();
   @type({ map: BotsenShell })  shells  = new MapSchema<BotsenShell>();
-  @type({ map: BotsenBomb })   bombs   = new MapSchema<BotsenBomb>();
   @type([BotsenBox])           boxes   = new ArraySchema<BotsenBox>();
   @type("string")  phase: string = "lobby";   // lobby | countdown | playing | gameover
   @type("number")  countdown: number = 0;
-  @type("number")  timeLeft: number = 150;    // seconden voor de klok afloopt
-  @type("string")  winnerName: string = "";
+  @type("number")  timeLeft: number = 150;
+  @type("number")  tijd: number = 0;          // klok van de server in ms
 }
