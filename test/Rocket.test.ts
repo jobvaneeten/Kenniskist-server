@@ -1,5 +1,7 @@
 import assert from "assert";
 import { potje } from "./voetbalProef.js";
+import { Voetbal } from "../src/spel/voetbal.js";
+import { HALF_X, HALF_Z, STAP, pas, bewegSpeler } from "../src/gedeeld/voetbalVeld.js";
 import { testServer, wacht, tot, luisterStil } from "./hulp.js";
 
 describe("RocketRoom (voetbal)", () => {
@@ -66,6 +68,30 @@ describe("RocketRoom (voetbal)", () => {
     const m = Array.from({ length: 4 }, () => potje(2, ["moeilijk", "makkelijk"])).reduce((q, x) => q + x.stand[0] - x.stand[1], 0);
     assert.ok(m > 4, "moeilijk wint ruim van makkelijk");
   }).timeout(20000);
+
+  it("pas gaat naar de medespeler naar wie je het meest kijkt, ook opzij en achter je", () => {
+    const ik = { x: 0, z: 0 }, b = { x: 0, z: -0.8 }, links = { x: -8, z: -3 }, voor = { x: 3, z: -20 }, achter = { x: 1, z: 6 }, m = [links, voor, achter];
+    assert.strictEqual(pas(b, ik, 0, -1, m).naar, voor);     // verder weg, maar daar kijk je heen
+    assert.strictEqual(pas(b, ik, -1, 0, m).naar, links);
+    assert.strictEqual(pas(b, ik, 0, 1, m).naar, achter);
+    assert.strictEqual(pas(b, ik, 0, -1, [achter]).naar, achter);   // er is altijd iemand
+    assert.strictEqual(pas(b, ik, 0, -1, []).naar, null);
+  });
+
+  it("een pas komt aan, stilstaand en lopend, en alleen bij je eigen team", () => {
+    const maak = (team: number, x: number, z: number) => ({ x, z, vx: 0, vz: 0, rotY: Math.PI, team, isBot: false, glij: 0, val: 0, stamina: 1, op: false, trapSeq: 0, plekSeq: 0 });
+    let stil = 0, loop = 0, n = 0;
+    for (const loopt of [false, true]) for (let h = 0; h < 12; h++) for (const d of [3, 6, 10, 14]) {
+      const x = Math.sin(h * Math.PI / 6) * d, z = Math.cos(h * Math.PI / 6) * d; if (Math.abs(x) > HALF_X - 1 || Math.abs(z) > HALF_Z - 1) continue;
+      const maat = maak(0, x, z), s: any = { players: new Map([["ik", maak(0, 0, 0)], ["maat", maat], ["ander", maak(1, 15, 22)]]), keepers: [], ball: { x: 0, y: 0.3, z: -0.8, vx: 0, vy: 0, vz: 0, van: "ik", nr: 0 } }, v = new Voetbal(s), inp = { x: loopt ? 1 : 0, z: 0, boost: false };
+      if (loopt) for (let i = 0; i < 20; i++) { bewegSpeler(maat, inp, STAP); } maat.x = x; maat.z = z;
+      assert.ok(v.trap("ik", "pas", 0, -1, 0.5, "ander")); assert.strictEqual(s.ball.van, "");   // een tegenstander kiezen kan niet
+      let aan = false; for (let i = 0; i < 150 && !aan; i++) { if (loopt) bewegSpeler(maat, inp, STAP); v.stap(); aan = s.ball.van === "maat"; }
+      if (loopt) { if (aan) loop++; } else { n++; if (aan) stil++; }
+      if (!aan) console.log("mis", loopt, h, d);
+    }
+    assert.strictEqual(stil, n, "stilstaand komt altijd aan"); assert.ok(loop > n * 0.85, `lopend ${loop} van ${n}`);
+  });
 
   it("bots erbij en eraf alleen in de wachtkamer", async () => {
     const room = await colyseus.createRoom<any>("rocket", { joinCode: "22222" });

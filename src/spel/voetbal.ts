@@ -2,7 +2,7 @@
 // en doelpunten. Werkt op de stand van de room (RocketState) of op gewone
 // objecten (test/voetbalProef.ts speelt er potjes mee zonder netwerk).
 import {
-  HALF_X, HALF_Z, GOAL_HALF_W, BALL_RADIUS, GOAL_H, STAP, GLIJ_NA, VAL_DUUR, LOOP,
+  HALF_X, HALF_Z, GOAL_HALF_W, BALL_RADIUS, GOAL_H, STAP, PAS_VRIJ, GLIJ_NA, VAL_DUUR, LOOP,
   bewegSpeler, bewegBal, dribbel, bijBal, schot, pas, doelpunt, doelZ, kanGlijden, startGlij, startPlek, hoekVerschil,
 } from "../gedeeld/voetbalVeld.js";
 
@@ -21,6 +21,7 @@ export class Voetbal {
   extra = new Map<string, Extra>();
   t = 0;
   laatste = ""; laatsteTeam = 0;      // wie de bal het laatst raakte (doelpuntenmaker)
+  pasNaar = "";                       // wie een pas krijgt die nog onderweg is
   private keeper = [{ houdt: 0, wacht: 0, doel: 0, duik: 0 }, { houdt: 0, wacht: 0, doel: 0, duik: 0 }];
   constructor(public s: any, private meld: Meld = () => {}) {}
 
@@ -39,21 +40,29 @@ export class Voetbal {
       Object.assign(p, startPlek(p.team, tel[p.team]++, n[p.team]), { vx: 0, vz: 0, glij: 0, val: 0, stamina: 1, op: false, boosting: false }); p.plekSeq++;
       const e = this.ex(sid); e.pakNa = e.druk = e.schietNa = 0;
     });
+    this.pasNaar = "";
     this.s.keepers.forEach((k: any, i: number) => { Object.assign(k, { x: 0, z: -doelZ(i) * (1 - 1 / HALF_Z), rotY: i === 0 ? Math.PI : 0, vx: 0, vz: 0, glij: 0, val: 0 }); this.keeper[i] = { houdt: 0, wacht: 0, doel: 0, duik: 0 }; });
   }
 
   private maten(sid: string, team: number) { const l: any[] = []; this.s.players.forEach((p: any, id: string) => { if (id !== sid && p.team === team) l.push(p); }); return l; }
   private geef(sid: string, team: number) { const b = this.s.ball; b.van = sid; b.nr++; const e = this.ex(sid); e.sinds = this.t; e.druk = 0; this.laatste = sid; this.laatsteTeam = team; }
 
-  // schot (kracht 0..1), pas of tackle van een speler. dx, dz = kijkrichting.
-  trap(sid: string, soort: string, dx: number, dz: number, kracht = 0.5) {
+  // schot (kracht 0..1), pas of tackle van een speler. dx, dz = kijkrichting,
+  // naar = de medespeler die de pas krijgt (anders kiest pas() op kijkrichting).
+  trap(sid: string, soort: string, dx: number, dz: number, kracht = 0.5, naar = "") {
     const p = this.s.players.get(sid), b = this.s.ball; if (!p || p.val > 0) return false;
     if (soort === "tackel") { if (!kanGlijden(p) || b.van === sid) return false; if (dx || dz) p.rotY = Math.atan2(dx, dz); startGlij(p); this.meld("glij", p.x, p.z, sid); return true; }
     // de speler schoot misschien net voor de server hem de bal gaf: dichtbij telt ook
     if (b.van !== sid && (b.van || !bijBal(b, p, 1.5))) return false;
     if (!dx && !dz) { dx = Math.sin(p.rotY); dz = Math.cos(p.rotY); }
-    const v = soort === "pas" ? pas(b, p, dx, dz, this.maten(sid, p.team)) : schot(b, p.team, dx, dz, kracht);
+    const m = naar && naar !== sid ? this.s.players.get(naar) : null;
+    const v = soort === "pas" ? pas(b, p, dx, dz, m?.team === p.team ? [m] : this.maten(sid, p.team)) : schot(b, p.team, dx, dz, kracht);
     b.van = ""; b.nr++; b.vx = v.vx; b.vy = v.vy; b.vz = v.vz; b.y = Math.max(b.y, BALL_RADIUS); p.trapSeq++;
+    this.pasNaar = ""; if (soort === "pas") this.s.players.forEach((q: any, id: string) => { 
+      if (q === (v as any).naar) this.pasNaar = id;
+      // wie vlak naast je staat kan de pas niet meteen oppikken, anders kom je er onder druk nooit uit
+      else if (q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 3) { const e = this.ex(id); e.pakNa = Math.max(e.pakNa, this.t + PAS_VRIJ); }
+    });
     this.laatste = sid; this.laatsteTeam = p.team; const e = this.ex(sid); e.pakNa = this.t + 0.4;
     this.meld(soort === "pas" ? "pas" : "schot", b.x, b.z, sid, kracht); return true;
   }
@@ -71,6 +80,7 @@ export class Voetbal {
       const p = s.players.get(b.van); if (!p || p.val > 0) this.los(); else { dribbel(b, p, dt, this.t); this.afpakken(p); }
     } else if (!b.van) { const r = bewegBal(b, dt); if (r && r !== "stuit") this.meld(r, b.x, b.z); }
     if (!b.van) this.pakken();
+    if (b.van || Math.hypot(b.vx, b.vz) < 2) this.pasNaar = "";
     return doelpunt(b) as any;
   }
 
@@ -143,7 +153,7 @@ export class Voetbal {
       e.dwaal += e.denk; tx = p.x * 0.85 + Math.sin(e.dwaal * 1.7 + p.x) * 4; tz = p.z + voor * 6; if (Math.abs(p.z - gz) < 9) tx = p.x * 0.4; if (dicht < 3) tx += (p.x > 0 ? -1 : 1) * 4; boost = dicht < 5 && Math.random() < N.schot;
     } else {
       const bezit = b.van && !b.van.startsWith("k") ? s.players.get(b.van) : null, onze = bezit ? bezit.team === p.team : b.van === "k" + p.team;
-      const mijn = Math.hypot(b.x - p.x, b.z - p.z), jager = !maten.some(m => Math.hypot(b.x - m.x, b.z - m.z) < mijn - 0.3), rij = maten.filter(m => m.x < p.x).length;
+      const mijn = Math.hypot(b.x - p.x, b.z - p.z), krijgt = this.pasNaar && s.players.get(this.pasNaar), jager = krijgt && krijgt.team === p.team ? krijgt === p : !maten.some(m => Math.hypot(b.x - m.x, b.z - m.z) < mijn - 0.3), rij = maten.filter(m => m.x < p.x).length;
       if (!onze && (jager || mijn < 3)) {
         const T = kl(mijn / 11, 0, 0.7); tx = b.x + b.vx * T + ruis(); tz = b.z + b.vz * T + ruis(); if (bezit) tz += -voor * 0.5; boost = mijn > 4 && N.schot > 0.6;
         if (bezit && mijn < 2.3 && mijn > 1 && this.t > e.schietNa && Math.random() < N.tackel * 0.5) { e.schietNa = this.t + 2.5; this.trap(sid, "tackel", b.x + bezit.vx * 0.15 - p.x, b.z + bezit.vz * 0.15 - p.z); return; }

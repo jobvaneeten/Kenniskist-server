@@ -20,6 +20,7 @@ export const GAME_DURATION = 150, VERLENGING = 45   // seconden
 export const GLIJ_DUUR = 0.45, GLIJ_NA = 0.3, VAL_DUUR = 0.75
 export const LAAD_DUUR = 0.7                 // zo lang inhouden = hardste schot
 export const STAP = 1 / 60
+export const PAS_VRIJ = 0.28                 // zo lang kan een tegenstander vlakbij een pas niet oppikken
 
 const kl = (v, a, b) => (v < a ? a : v > b ? b : v)
 export const hoekVerschil = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d }
@@ -116,12 +117,19 @@ export function schot(b, team, dx, dz, kracht) {
   }
   return { vx: dx * v, vy, vz: dz * v }
 }
-// Beste medespeler in de richting waar je heen wijst; anders gewoon vooruit.
+// Pas naar de medespeler naar wie je het meest kijkt (kleinste hoek), ook als hij
+// naast of achter je staat. Staan er twee in dezelfde lijn, dan de dichtstbijzijnde.
+// De bal gaat naar waar hij straks loopt. Zonder medespelers: gewoon vooruit.
 export function pas(b, ik, dx, dz, maten) {
-  const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; let beste = null, bs = 0.25
-  for (const m of maten) { const ex = m.x + (m.vx || 0) * 0.45 - b.x, ez = m.z + (m.vz || 0) * 0.45 - b.z, d = Math.hypot(ex, ez); if (d < 2 || d > 34) continue; const s = (ex * dx + ez * dz) / d - d * 0.012; if (s > bs) { bs = s; beste = { ex: ex / d, ez: ez / d, d, m } } }
-  if (!beste) return { vx: dx * 12, vy: 0.6, vz: dz * 12, naar: null }
-  const v = kl(8.5 + beste.d * 0.66, 10, 23); return { vx: beste.ex * v, vy: beste.d > 15 ? 3.2 : 0.8, vz: beste.ez * v, naar: beste.m }
+  const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const kijk = Math.atan2(dx, dz); let m = null, bs = Infinity
+  for (const q of maten) { const ex = q.x - ik.x, ez = q.z - ik.z, s = Math.abs(hoekVerschil(Math.atan2(ex, ez), kijk)) + Math.hypot(ex, ez) * 0.004; if (s < bs) { bs = s; m = q } }
+  if (!m) return { vx: dx * 12, vy: 0.6, vz: dz * 12, naar: null }
+  let ex = 0, ez = 0, d = 0, v = 12
+  for (let i = 0, T = 0.45; i < 3; i++) {   // hoe verder weg, hoe langer de bal onderweg is
+    ex = kl(m.x + (m.vx || 0) * T, 1 - HALF_X, HALF_X - 1) - b.x; ez = kl(m.z + (m.vz || 0) * T, 1 - HALF_Z, HALF_Z - 1) - b.z
+    d = Math.hypot(ex, ez) || 0.01; v = kl(8.5 + d * 0.66, 10, 27); T = Math.min(1, d / v * 1.1)
+  }
+  return { vx: ex / d * v, vy: d > 15 ? 3.2 : 0.8, vz: ez / d * v, naar: m }
 }
 // Ligt de bal helemaal in een doel? 'A' (rood scoort, doel op -z), 'B' of null.
 export function doelpunt(b) {

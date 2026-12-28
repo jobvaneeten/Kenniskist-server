@@ -37,12 +37,12 @@ export class RocketRoom extends Room {
     });
     this.onMessage("trap", (client: Client, m: any) => {
       if (this.state.phase !== "playing" || !["schot", "pas", "tackel"].includes(m?.s)) return;
-      this.spel.trap(client.sessionId, m.s, num(m.x, -1, 1), num(m.z, -1, 1), num(m.k, 0, 1));
+      this.spel.trap(client.sessionId, m.s, num(m.x, -1, 1), num(m.z, -1, 1), num(m.k, 0, 1), typeof m.n === "string" ? m.n : "");
     });
     // je medespeler (bot) heeft de bal: hij speelt hem naar jou
     this.onMessage("vraag", (client: Client) => {
       const p = this.state.players.get(client.sessionId), van = this.state.ball.van, q = this.state.players.get(van);
-      if (p && q?.isBot && q.team === p.team && q !== p) this.spel.trap(van, "pas", p.x - q.x, p.z - q.z);
+      if (p && q?.isBot && q.team === p.team && q !== p) this.spel.trap(van, "pas", p.x - q.x, p.z - q.z, 0.5, client.sessionId);
     });
 
     // alleen bij lokaal ontwikkelen: bal of tijd neerzetten om iets te bekijken
